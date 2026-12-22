@@ -164,13 +164,25 @@ describe('dependency order', () => {
     expect(result.code).toBe(0);
   });
 
-  it('publishes a dependent only once the registry shows its dependency', async () => {
-    // core is accepted but shows only after two more reads, as npm does while it processes a publish.
-    const reg = registry({ appears: { core: 3 } });
-    const pub = publisher(reg, { landsOnSuccess: false });
-    const result = await run([pkg('core'), pkg('users', ['core'])], reg, pub);
-    expect(pub.shownAtPublish.find(([name]) => name === 'users')[1]).toContain('core');
+  it('publishes in dependency order, blocks the dependents of a failure, and never waits on a dependency', async () => {
+    // Folder order puts cli first. Each accepted version shows only after a few reads, as npm does while it
+    // processes a publish; bad fails, so judges, which needs it, must not go out.
+    const reg = registry({ appears: { core: 2, users: 2, cli: 2 } });
+    const pub = publisher(reg, { results: { bad: ['npm error code E401'] }, landsOnSuccess: false });
+    const packages = [
+      pkg('cli', ['users']),
+      pkg('core'),
+      pkg('judges', ['bad']),
+      pkg('bad'),
+      pkg('users', ['core']),
+    ];
+    const result = await run(packages, reg, pub);
+    expect(pub.calls).toEqual(['core', 'bad', 'users', 'cli']);
+    // users went out before the registry showed core: the end-of-run wait is the visibility check.
+    expect(pub.shownAtPublish.find(([name]) => name === 'users')[1]).not.toContain('core');
     expect(result.code).toBe(1);
+    expect(result.err).toContain('2 of 5 packages are not published');
+    expect(result.err).toContain('judges@0.1.1: not published, because it needs bad@0.1.1');
   });
 
   it('does not publish the dependents of a package that failed, however far down', async () => {

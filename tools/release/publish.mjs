@@ -6,11 +6,11 @@
 //   node tools/release/publish.mjs             publish what the registry lacks, then wait for it
 //   node tools/release/publish.mjs --wait 600  seconds to wait for one published version to appear
 //
-// Packages go out in dependency order, and a package is published only once every workspace package it
-// depends on (dependencies, peerDependencies, optionalDependencies) shows on the registry at its
-// version, because pnpm writes that exact version in place of workspace:*. A package whose dependency
-// failed, or never showed, is not published and is named at the end, as are its own dependents.
-// The price: a first release waits for npm to show each level of the dependency chain before the next.
+// Packages go out in dependency order: each after every workspace package it depends on
+// (dependencies, peerDependencies, optionalDependencies), as pnpm -r did. A package whose dependency
+// failed is not published and is named at the end, as are its own dependents. A dependent does not wait
+// for its dependency to show: npm accepts it either way, and every version shows after the same delay.
+// The wait at the end, until every package shows, is what proves the release is readable.
 //
 // Two things make a plain `pnpm -r publish` unsafe to rerun, and both were seen on v0.1.1:
 // - npm accepts a publish and shows it only minutes later ("Your package is being processed"). In that
@@ -156,10 +156,6 @@ export async function publishAll(packages, { has, publish, sleep, out, err, wait
       const manifest = byName.get(dep);
       if (!manifest) lacking.push(`${dep} (not published from this workspace)`);
       else if (failed.has(idOf(manifest))) lacking.push(idOf(manifest));
-      else if (!(await shows(manifest))) {
-        failed.set(idOf(manifest), `not on the registry after ${waitSeconds}s`);
-        lacking.push(idOf(manifest));
-      }
     }
     if (lacking.length > 0) {
       failed.set(id, `not published, because it needs ${lacking.join(', ')}`);
