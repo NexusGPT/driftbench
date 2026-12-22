@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { ceilingVerdict, readCeilings } from './ceiling';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { baseRefOfRun, ceilingVerdict, readCeilings } from './ceiling';
 
 describe('a ceiling only goes down', () => {
   it('passes at or below the committed value, and when the committed value is at or below the base', () => {
@@ -16,6 +16,24 @@ describe('a ceiling only goes down', () => {
     expect(ceilingVerdict(3494, 3493, 3493)).toMatch(/above the committed ceiling/);
     expect(ceilingVerdict(3494, 3494, 3493)).toMatch(/above the base/);
     expect(ceilingVerdict(10, 3494, 3493)).toMatch(/above the base/);
+  });
+});
+
+describe('the base of a run', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+  const run = (env: Record<string, string>) => {
+    for (const name of ['LEAK_BASE_REF', 'GITHUB_BASE_REF', 'GITHUB_ACTIONS'])
+      vi.stubEnv(name, env[name] ?? '');
+    return baseRefOfRun();
+  };
+
+  it('is a PR base branch, the first parent of a push or tag in CI, else release/next', () => {
+    expect(run({ GITHUB_ACTIONS: 'true', GITHUB_BASE_REF: 'main' })).toBe('origin/main');
+    expect(run({ GITHUB_ACTIONS: 'true' })).toBe('HEAD^1');
+    expect(run({})).toBe('origin/release/next');
+    expect(run({ GITHUB_ACTIONS: 'true', LEAK_BASE_REF: 'origin/x' })).toBe('origin/x');
   });
 });
 

@@ -13,10 +13,16 @@ export function ceilingVerdict(count: number, head: number, base: number | undef
   return undefined;
 }
 
-/** The base of the run: LEAK_BASE_REF, else the base branch of the pull request in CI, else origin/release/next. */
+/**
+ * The base of the run: LEAK_BASE_REF, else the base branch of the pull request in CI, else the first parent of the
+ * commit in any other CI run, else origin/release/next. A push or a tag has no base branch: the commit it builds may
+ * not hold a higher ceiling than the commit before it on its branch. Comparing a push to main, or a release tag,
+ * with origin/release/next compared two different branches.
+ */
 export function baseRefOfRun(): string {
   if (process.env.LEAK_BASE_REF) return process.env.LEAK_BASE_REF;
   if (process.env.GITHUB_BASE_REF) return `origin/${process.env.GITHUB_BASE_REF}`;
+  if (process.env.GITHUB_ACTIONS === 'true') return 'HEAD^1';
   return 'origin/release/next';
 }
 
@@ -58,6 +64,14 @@ export function readCeilings(
           ['fetch', '--quiet', '--depth=1', 'origin', `+refs/heads/${m[1]}:refs/remotes/origin/${m[1]}`],
           root,
         );
+      } catch {
+        // the error below names the ref
+      }
+    }
+    // A checkout one commit deep has no parent: fetch the commit two deep, by its id.
+    if (baseRef === 'HEAD^1') {
+      try {
+        git(['fetch', '--quiet', '--depth=2', 'origin', git(['rev-parse', 'HEAD'], root).trim()], root);
       } catch {
         // the error below names the ref
       }
