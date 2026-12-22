@@ -1,8 +1,9 @@
 name: release
 
 # Runs only when a version tag such as v0.1.0 is pushed. Every job also checks the ref, so a manual
-# re-run on a branch publishes nothing. npm uses the NPM_TOKEN secret with provenance; PyPI uses
-# trusted publishing (no token), configured on PyPI for this repository, this workflow and the
+# re-run on a branch publishes nothing. npm and PyPI both use trusted publishing (no token): every
+# @agent-nexus/driftbench* package on npm names NexusGPT/driftbench and release.yml as its trusted
+# publisher, and npm adds provenance. PyPI's trusted publisher names this repository, this workflow and the
 # `pypi` environment. PyPI stays off unless the repository variable PUBLISH_PYPI is set to true.
 on:
   push:
@@ -77,7 +78,6 @@ jobs:
       - name: Publish
         run: pnpm -r --filter "./packages/**" publish --access public --no-git-checks
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'
 
   pypi:
