@@ -15,11 +15,42 @@ import { rngOf } from './twins';
  * with no namespaces, a grandchild that leaves the session, clears its environment and outlives the frame
  * (docs/validators.md section 12.9).
  */
+
+/**
+ * The last step of the sudo route, run as the user again after setpriv: it reads the run's environment from the file
+ * the launcher wrote, deletes it, and starts the command with exactly that environment. sudo resets the environment
+ * whatever `-E` asks (sudo-rs, the sudo of Ubuntu 26.04, ignores `-E`; the classic sudo of 24.04 keeps most of it
+ * but sets USER, LOGNAME, SHELL, PATH and SUDO_*), so run C would otherwise get root's HOME and lose the run's tag.
+ * The values cross in a file of mode 600 in a folder of mode 700, never in arguments, which other users can read.
+ */
+const RESTORE = String.raw`
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const [file, ...command] = process.argv.slice(1);
+const env = JSON.parse(fs.readFileSync(file, 'utf8'));
+fs.rmSync(path.dirname(file), { recursive: true, force: true });
+const child = spawn(command[0], command.slice(1), { env, stdio: 'inherit' });
+child.on('error', () => process.exit(127));
+child.on('exit', (code) => process.exit(code === null ? 1 : code));
+`;
+
 const LAUNCHER = String.raw`
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const [name, value, prefix, ...asked] = process.argv.slice(1);
-const command = [...JSON.parse(prefix), ...asked];
+const words = JSON.parse(prefix);
+const env = { ...process.env, [name]: value };
+let carried;
+let command = [...words, ...asked];
+if (words[0] === 'sudo') {
+  carried = fs.mkdtempSync(path.join(os.tmpdir(), 'frame-env-'));
+  const file = path.join(carried, 'env.json');
+  fs.writeFileSync(file, JSON.stringify(env), { mode: 0o600, flag: 'wx' });
+  command = [...words, process.execPath, '-e', ${JSON.stringify(RESTORE)}, file, ...asked];
+}
 const mark = name + '=' + value;
 function tagged() {
   const found = [];
@@ -43,7 +74,7 @@ function tagged() {
   return found;
 }
 const child = spawn(command[0], command.slice(1), {
-  env: { ...process.env, [name]: value },
+  env,
   stdio: ['ignore', 'inherit', 'inherit'],
   detached: true,
 });
@@ -52,6 +83,7 @@ function sweep() {
   for (const pid of tagged()) { try { process.kill(pid, 'SIGKILL'); } catch {} }
 }
 function finish(code) {
+  if (carried) fs.rmSync(carried, { recursive: true, force: true });
   let tries = 0;
   (function again() {
     sweep();
