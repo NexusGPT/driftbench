@@ -134,7 +134,8 @@ function pythonVersion(root) {
   return project?.match(/^version\s*=\s*"([^"]+)"/m)?.[1] ?? 'missing';
 }
 
-function readPackages(root) {
+/** Every package folder under packages/, sorted by folder. */
+export function readPackages(root) {
   const base = join(root, 'packages');
   if (!existsSync(base)) return [];
   return readdirSync(base, { withFileTypes: true })
