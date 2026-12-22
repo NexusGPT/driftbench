@@ -356,7 +356,9 @@ if (!dockerReady) skipped('no docker binary or daemon answers on this machine');
 if (dockerReady) {
   const start = performance.now();
   await (await real.create()).destroy();
-  process.stderr.write(`docker sandbox tests: first container started and removed in ${Math.round(performance.now() - start)} ms\n`);
+  process.stderr.write(
+    `docker sandbox tests: first container started and removed in ${Math.round(performance.now() - start)} ms\n`,
+  );
 }
 
 /** Written past the test console, so every reporter prints it. */

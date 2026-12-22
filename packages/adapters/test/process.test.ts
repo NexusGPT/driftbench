@@ -535,7 +535,9 @@ if (!dockerReady) {
 if (dockerReady) {
   const start = performance.now();
   await (await docker.create()).destroy();
-  process.stderr.write(`process adapter tests on docker: first container started and removed in ${Math.round(performance.now() - start)} ms\n`);
+  process.stderr.write(
+    `process adapter tests on docker: first container started and removed in ${Math.round(performance.now() - start)} ms\n`,
+  );
 }
 
 describe.runIf(dockerReady)(`the process adapter on docker with ${IMAGE}`, () => {
