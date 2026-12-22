@@ -4,7 +4,13 @@
 // release that stopped halfway publishes only what is missing. Run from release.yml after the build.
 //
 //   node tools/release/publish.mjs             publish what the registry lacks, then wait for it
-//   node tools/release/publish.mjs --wait 600  seconds to wait for published versions to appear
+//   node tools/release/publish.mjs --wait 600  seconds to wait for one published version to appear
+//
+// Packages go out in dependency order, and a package is published only once every workspace package it
+// depends on (dependencies, peerDependencies, optionalDependencies) shows on the registry at its
+// version, because pnpm writes that exact version in place of workspace:*. A package whose dependency
+// failed, or never showed, is not published and is named at the end, as are its own dependents.
+// The price: a first release waits for npm to show each level of the dependency chain before the next.
 //
 // Two things make a plain `pnpm -r publish` unsafe to rerun, and both were seen on v0.1.1:
 // - npm accepts a publish and shows it only minutes later ("Your package is being processed"). In that
@@ -74,6 +80,38 @@ function pnpmPublish(pkg) {
   return { ok: result.status === 0, output };
 }
 
+/** Names of the workspace packages a manifest needs at install time. */
+export function workspaceDeps(manifest) {
+  const names = new Set();
+  for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+    for (const [name, spec] of Object.entries(manifest[field] ?? {})) {
+      if (String(spec).startsWith('workspace:')) names.add(name);
+    }
+  }
+  return [...names];
+}
+
+/** The packages with each one after every package of the list it depends on; ties keep list order. */
+export function publishOrder(packages) {
+  const listed = new Set(packages.map((pkg) => pkg.manifest.name));
+  const placed = new Set();
+  const order = [];
+  while (order.length < packages.length) {
+    const next = packages.find(
+      (pkg) =>
+        !placed.has(pkg.manifest.name) &&
+        workspaceDeps(pkg.manifest).every((dep) => placed.has(dep) || !listed.has(dep)),
+    );
+    if (!next) {
+      const left = packages.filter((pkg) => !placed.has(pkg.manifest.name)).map((pkg) => pkg.manifest.name);
+      throw new Error(`workspace dependency cycle among ${left.join(', ')}`);
+    }
+    placed.add(next.manifest.name);
+    order.push(next);
+  }
+  return order;
+}
+
 async function tryHas(has, name, version) {
   try {
     return await has(name, version);
@@ -87,16 +125,53 @@ async function tryHas(has, name, version) {
  * and `sleep` are the registry read, one publish and a pause in seconds. Returns the exit code.
  */
 export async function publishAll(packages, { has, publish, sleep, out, err, waitSeconds }) {
+  const byName = new Map(packages.map((pkg) => [pkg.manifest.name, pkg.manifest]));
+  const idOf = ({ name, version }) => `${name}@${version}`;
   const failed = new Map();
-  for (const pkg of packages) {
+  const shown = new Set();
+  // Seconds one wait may take; after a wait runs out the registry is not keeping up, so later ones read once.
+  let patience = waitSeconds;
+  const shows = async (manifest) => {
+    const id = idOf(manifest);
+    if (shown.has(id)) return true;
+    for (let waited = 0; ; waited += POLL_SECONDS) {
+      if ((await tryHas(has, manifest.name, manifest.version)) === true) {
+        shown.add(id);
+        return true;
+      }
+      if (waited >= patience) {
+        patience = 0;
+        return false;
+      }
+      out(`waiting for the registry to show ${id} (${waited}s)\n`);
+      await sleep(POLL_SECONDS);
+    }
+  };
+
+  for (const pkg of publishOrder(packages)) {
     const { name, version } = pkg.manifest;
     const id = `${name}@${version}`;
+    const lacking = [];
+    for (const dep of workspaceDeps(pkg.manifest)) {
+      const manifest = byName.get(dep);
+      if (!manifest) lacking.push(`${dep} (not published from this workspace)`);
+      else if (failed.has(idOf(manifest))) lacking.push(idOf(manifest));
+      else if (!(await shows(manifest))) {
+        failed.set(idOf(manifest), `not on the registry after ${waitSeconds}s`);
+        lacking.push(idOf(manifest));
+      }
+    }
+    if (lacking.length > 0) {
+      failed.set(id, `not published, because it needs ${lacking.join(', ')}`);
+      continue;
+    }
     const held = await tryHas(has, name, version);
     if (held === undefined) {
       failed.set(id, 'the registry could not be read, so it was not published');
       continue;
     }
     if (held) {
+      shown.add(id);
       out(`skip ${id}: the registry holds it\n`);
       continue;
     }
@@ -122,22 +197,10 @@ export async function publishAll(packages, { has, publish, sleep, out, err, wait
     }
   }
 
-  const expected = packages
-    .map((pkg) => pkg.manifest)
-    .filter(({ name, version }) => !failed.has(`${name}@${version}`));
-  let missing = expected;
-  for (let waited = 0; ; waited += POLL_SECONDS) {
-    const next = [];
-    for (const manifest of missing) {
-      if ((await tryHas(has, manifest.name, manifest.version)) !== true) next.push(manifest);
-    }
-    missing = next;
-    if (missing.length === 0 || waited >= waitSeconds) break;
-    out(`waiting for the registry to show ${missing.map((m) => m.name).join(', ')} (${waited}s)\n`);
-    await sleep(POLL_SECONDS);
+  for (const manifest of packages.map((pkg) => pkg.manifest)) {
+    if (!failed.has(idOf(manifest)) && !(await shows(manifest)))
+      failed.set(idOf(manifest), `not on the registry after ${waitSeconds}s`);
   }
-  for (const { name, version } of missing)
-    failed.set(`${name}@${version}`, `not on the registry after ${waitSeconds}s`);
 
   if (failed.size > 0) {
     err(

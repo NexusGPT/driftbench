@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { classify, MAX_PUBLISHES, publishAll, registryHas, versionUrl } from './publish.mjs';
+import {
+  classify,
+  MAX_PUBLISHES,
+  publishAll,
+  publishOrder,
+  registryHas,
+  versionUrl,
+  workspaceDeps,
+} from './publish.mjs';
 
-function pkg(name) {
-  return { dir: `packages/${name}`, path: `/repo/packages/${name}`, manifest: { name, version: '0.1.1' } };
+/** A package at 0.1.1; `deps` are workspace packages it depends on. */
+function pkg(name, deps = []) {
+  const dependencies = Object.fromEntries(deps.map((dep) => [dep, 'workspace:*']));
+  return {
+    dir: `packages/${name}`,
+    path: `/repo/packages/${name}`,
+    manifest: { name, version: '0.1.1', dependencies },
+  };
 }
 
 /**
@@ -22,14 +36,21 @@ function registry({ held = [], appears = {} } = {}) {
   };
 }
 
-/** A fake publish: `results` maps a name to the outputs of its successive failed publishes. */
+/**
+ * A fake publish: `results` maps a name to the outputs of its successive failed publishes. A success
+ * shows on the registry at once unless `landsOnSuccess` is false; `shownAtPublish` records, per publish,
+ * which names the registry showed at that moment.
+ */
 function publisher(reg, { results = {}, landsOnSuccess = true } = {}) {
   const calls = [];
+  const shownAtPublish = [];
   return {
     calls,
+    shownAtPublish,
     publish: (p) => {
       const name = p.manifest.name;
       calls.push(name);
+      shownAtPublish.push([name, [...reg.shown]]);
       const next = results[name]?.shift();
       if (next !== undefined) return { ok: false, output: next };
       if (landsOnSuccess) reg.shown.add(name);
@@ -130,6 +151,57 @@ describe('publishAll', () => {
     expect(pub.calls).toEqual([]);
     expect(result.code).toBe(1);
     expect(result.err).toContain('a@0.1.1: the registry could not be read');
+  });
+});
+
+describe('dependency order', () => {
+  it('publishes a package after every workspace package it depends on', async () => {
+    // Folder order puts cli first; it needs core, which needs stats.
+    const reg = registry();
+    const pub = publisher(reg);
+    const result = await run([pkg('cli', ['core']), pkg('core', ['stats']), pkg('stats')], reg, pub);
+    expect(pub.calls).toEqual(['stats', 'core', 'cli']);
+    expect(result.code).toBe(0);
+  });
+
+  it('publishes a dependent only once the registry shows its dependency', async () => {
+    // core is accepted but shows only after two more reads, as npm does while it processes a publish.
+    const reg = registry({ appears: { core: 3 } });
+    const pub = publisher(reg, { landsOnSuccess: false });
+    const result = await run([pkg('core'), pkg('users', ['core'])], reg, pub);
+    expect(pub.shownAtPublish.find(([name]) => name === 'users')[1]).toContain('core');
+    expect(result.code).toBe(1);
+  });
+
+  it('does not publish the dependents of a package that failed, however far down', async () => {
+    const reg = registry();
+    const pub = publisher(reg, { results: { core: ['npm error code E401'] } });
+    const packages = [pkg('core'), pkg('users', ['core']), pkg('cli', ['users']), pkg('stats')];
+    const result = await run(packages, reg, pub);
+    expect(pub.calls).toEqual(['core', 'stats']);
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('3 of 4 packages are not published');
+    // The failure is the reason, never a wait for a version that will not come.
+    expect(result.err).toContain('core@0.1.1: npm publish failed');
+    expect(result.out).not.toContain('waiting for the registry');
+    expect(result.err).toContain('users@0.1.1: not published, because it needs core@0.1.1');
+    expect(result.err).toContain('cli@0.1.1: not published, because it needs users@0.1.1');
+  });
+
+  it('reads dependencies, peer and optional dependencies, never dev dependencies', () => {
+    const manifest = {
+      dependencies: { a: 'workspace:*', zod: '^3' },
+      peerDependencies: { b: 'workspace:^' },
+      optionalDependencies: { c: 'workspace:*' },
+      devDependencies: { d: 'workspace:*' },
+    };
+    expect(workspaceDeps(manifest)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('refuses a dependency cycle', () => {
+    expect(() => publishOrder([pkg('a', ['b']), pkg('b', ['a'])])).toThrow(
+      'workspace dependency cycle among a, b',
+    );
   });
 });
 
