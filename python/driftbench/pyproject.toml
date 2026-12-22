@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "drift-bench"
-version = "0.1.0"
+version = "0.1.1"
 description = "Run driftbench specs from Python and pytest: typed results, a pytest plugin, Python function agents."
 readme = "README.md"
 license = "MIT"

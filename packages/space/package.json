@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-space",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The declared map of situations an agent can face: dimensions, values, constraints, a prior, and coverage counted per cell.",
   "keywords": [
     "driftbench",

@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-vitest",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run a driftbench spec inside a vitest suite: describeSpec(path, target) registers one test per block, with the evidence of each failing verdict.",
   "keywords": [
     "driftbench",

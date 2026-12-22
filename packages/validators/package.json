@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-validators",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Validators that prove driftbench works: each plants a known truth, runs one part of the framework and scores a ladder of levels.",
   "keywords": [
     "driftbench",

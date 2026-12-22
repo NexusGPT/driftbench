@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-adapters",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The adapters that connect driftbench to the agent under test: function, http, process, nexus and agent SDKs, with the contract suite every adapter passes.",
   "keywords": [
     "driftbench",

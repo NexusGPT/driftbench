@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-store",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The driftbench result store: specs, campaigns, runs, the response cache and cost units in one SQLite file through node:sqlite.",
   "keywords": [
     "driftbench",

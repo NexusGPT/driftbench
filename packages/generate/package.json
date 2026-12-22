@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-generate",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Generate driftbench tests from a map of situations: extraction proposal, the deterministic block generator, the validity gate, reference sets and holdout.",
   "keywords": [
     "driftbench",
