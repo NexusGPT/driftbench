@@ -44,9 +44,9 @@ clean
 
 ## The release workflow
 
-`.github/workflows/release.yml` runs only on a pushed `v*` tag, and every job checks the ref again.
+`.github/workflows/release.yml` publishes only on a pushed `v*` tag, and the publish jobs check the event and the ref again. A manual dispatch runs `verify` alone, on any branch, to prove a tree before it is tagged.
 
-1. `verify`: install, lint, typecheck, test, build, the release check with `--expect` set to the tag, and the Python tests when `python/driftbench` exists.
+1. `verify`: install, lint, typecheck, the API build and its stamp, test, build, the release check with `--expect` set to the tag (on a dispatch, to the version in the tree), and the Python tests when `python/driftbench` exists.
 2. `npm`: builds, copies `LICENSE` into each package, and runs `pnpm -r publish`, which writes the release version in place of `workspace:*`. It holds no token: npm trusts this workflow (`id-token: write`), because every `@agent-nexus/driftbench*` package names `NexusGPT/driftbench` and `release.yml` as its trusted publisher, and npm adds provenance. Renaming the workflow file breaks that trust. A new package must get its trusted publisher on npm before its first release (`npm trust github <package> --repo NexusGPT/driftbench --file release.yml`).
 3. `pypi`: builds the sdist and the wheel of `python/driftbench` and publishes them through PyPI trusted publishing, in the `pypi` environment. It runs only when the Python package exists and the repository variable `PUBLISH_PYPI` is `true`. With that variable unset, PyPI publishing is skipped. npm publishing does not depend on the PyPI job. Keep the variable unset for now: `python/driftbench/pyproject.toml` names the package `driftbench`, a name that belongs to another project on PyPI (checked on 2026-10-13), so this job cannot publish until the package has a name that is free.
 

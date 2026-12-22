@@ -73,6 +73,16 @@ function clean(text: string, cwd: string): string[] {
     .filter((line) => line !== '');
 }
 
+/**
+ * The environment of a command a reader types in `cwd`: theirs, with INIT_CWD and PWD naming that folder, as a shell
+ * started there has them. `pnpm test` sets INIT_CWD to the repository root and every child would inherit it, and the
+ * CLI resolves paths from INIT_CWD (bin.ts), so a command would run in the repository instead of the page's folder.
+ * The same as help-topics.test.ts does for the commands it starts.
+ */
+function readerEnv(cwd: string): NodeJS.ProcessEnv {
+  return { ...process.env, INIT_CWD: cwd, PWD: cwd };
+}
+
 /** Runs one shown driftbench command in `cwd` and returns its exit code and printed lines. */
 async function run(command: string, cwd: string): Promise<{ code: number; lines: string[] }> {
   const argv = words(command.replaceAll('$PWD', cwd));
@@ -94,7 +104,11 @@ async function run(command: string, cwd: string): Promise<{ code: number; lines:
 /** Runs one shown shell command (grep, sed, cp, mkdir) in `cwd`. */
 async function shell(command: string, cwd: string): Promise<{ code: number; lines: string[] }> {
   try {
-    const done = await exec('/bin/sh', ['-c', `{ ${command}\n} < /dev/null`], { cwd, timeout: 30_000 });
+    const done = await exec('/bin/sh', ['-c', `{ ${command}\n} < /dev/null`], {
+      cwd,
+      env: readerEnv(cwd),
+      timeout: 30_000,
+    });
     return { code: 0, lines: clean(`${done.stdout}${done.stderr}`, cwd) };
   } catch (error) {
     const failed = error as { code?: number; stdout?: string; stderr?: string };
@@ -111,6 +125,7 @@ async function spawnCli(command: string, cwd: string): Promise<{ code: number; l
     const tsx = join(ROOT, 'node_modules/.bin/tsx');
     const done = await exec(tsx, [join(ROOT, 'packages/cli/src/bin.ts'), ...argv], {
       cwd,
+      env: readerEnv(cwd),
       timeout: 240_000,
       maxBuffer: 64 * 1024 * 1024,
     });
@@ -131,6 +146,7 @@ async function spawnScript(command: string, cwd: string): Promise<{ code: number
     const tsx = join(ROOT, 'node_modules/.bin/tsx');
     const done = await exec(tsx, ['--tsconfig', join(ROOT, 'tsconfig.base.json'), file], {
       cwd,
+      env: readerEnv(cwd),
       timeout: 120_000,
       maxBuffer: 64 * 1024 * 1024,
     });
