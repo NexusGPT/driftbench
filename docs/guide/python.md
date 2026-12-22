@@ -260,7 +260,7 @@ $ driftbench campaign run specs/plain.yaml --target process:plain --process-comm
 ```console
 $ .venv/bin/pip install --quiet pytest
 $ DRIFTBENCH_CLI="$(cat cli.json)" .venv/bin/pytest --driftbench specs/hello.yaml --driftbench-agent my_agent:reply
-plugins: drift-bench-0.1.0
+plugins: drift-bench-0.1.1
 collected 1 item
 specs/hello.yaml .                                                       [100%]
 ```

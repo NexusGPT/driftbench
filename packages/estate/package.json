@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-estate",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Test a code-interpreter agent as a whole estate: atoms, the estate graph, lint, plans, mutants and maintenance.",
   "keywords": [
     "driftbench",

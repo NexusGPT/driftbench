@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-report",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Scorecards, run comparisons, spread views, HTML, text and JUnit output from a stored driftbench campaign.",
   "keywords": [
     "driftbench",
