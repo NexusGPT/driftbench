@@ -56,7 +56,7 @@
     "@agent-nexus/driftbench-users": "workspace:*",
     "@agent-nexus/driftbench-sandbox": "workspace:*",
     "@agent-nexus/driftbench-artifacts": "workspace:*",
-    "zod": "^4.6.5",
+    "zod": "^4.6.6",
     "yaml": "^2.9.1"
   },
   "publishConfig": {

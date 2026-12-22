@@ -46,7 +46,7 @@
   "dependencies": {
     "@agent-nexus/driftbench-core": "workspace:*",
     "@agent-nexus/driftbench-stats": "workspace:*",
-    "zod": "^4.6.5"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@agent-nexus/driftbench-store": "workspace:*"
