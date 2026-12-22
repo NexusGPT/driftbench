@@ -350,6 +350,15 @@ function imageReady(image: string): boolean {
 
 if (!dockerReady) skipped('no docker binary or daemon answers on this machine');
 
+// The first container a fresh machine starts pays the daemon's one-time setup, which took over 5 s on GitHub's
+// hosted runners while later containers took about 1 s. Like the pull above, it is paid here, outside the tests,
+// whose time limit stays on the sandbox itself. The time is printed so a slow start is visible.
+if (dockerReady) {
+  const start = performance.now();
+  await (await real.create()).destroy();
+  process.stderr.write(`docker sandbox tests: first container started and removed in ${Math.round(performance.now() - start)} ms\n`);
+}
+
 /** Written past the test console, so every reporter prints it. */
 function skipped(reason: string): void {
   process.stderr.write(`docker sandbox tests on docker skipped: ${reason}\n`);
