@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-judges",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Judge clients, the judge council, calibration, the prompt kit and cassettes for judged criteria in driftbench.",
   "keywords": [
     "driftbench",

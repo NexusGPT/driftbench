@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The driftbench command line: validate and run specs, campaigns in teacher-forced, free-running and perturbed modes, reports, generation and validators.",
   "keywords": [
     "driftbench",

@@ -6,6 +6,8 @@ All notable changes to driftbench are listed here. The format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
 * Helper tokens are priced. `cost.helperModel` is the model the helper messages of a Claude Code session name, `cost.helperUsd` the dollars for the helper tokens at that model's price (the agent's model when none is named), and `cost.usd` the total with the agent's own dollars. A budgeted run refuses a helper model that has no price.
 * The run report lists the helper calls of a block under their own heading (`helperCalls` in the run detail), `estate stats` counts a reference a helper read as reached, and the `permission` check covers a helper's calls by default (`actor: main | helper | any` narrows it), because a Claude Code subagent inherits the permission rules of the main conversation.
 
@@ -462,4 +464,5 @@ The first public release. driftbench evaluates AI agents block by block: a block
 * `.github/workflows/release.yml` publishes to npm with provenance and to PyPI through trusted publishing, on a `v*` tag only.
 * `tools/release/check.mjs` checks manifests, versions, this changelog and the contents of every pack.
 
+[0.1.1]: https://github.com/NexusGPT/driftbench/releases/tag/v0.1.1
 [0.1.0]: https://github.com/NexusGPT/driftbench/releases/tag/v0.1.0

@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-users",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "User drivers for driftbench: scripted, perturbing and simulated users, the red-team pack and the deviation classes for recovery.",
   "keywords": [
     "driftbench",

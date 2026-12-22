@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-checks",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Machine checks for driftbench blocks: tool calls, text, language, personal data, stage, skills, guards, workspace, artifacts, schemas and budget, each verdict with evidence.",
   "keywords": [
     "driftbench",

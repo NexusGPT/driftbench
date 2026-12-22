@@ -1,6 +1,6 @@
 {
   "name": "@agent-nexus/driftbench-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The driftbench core: the spec schema, blocks with Given, When and Then, the runner, the adapter contract and coverage.",
   "keywords": [
     "driftbench",

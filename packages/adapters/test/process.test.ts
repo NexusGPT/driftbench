@@ -529,6 +529,16 @@ if (!dockerReady) {
     `process adapter tests on docker skipped: no docker daemon, or no ${IMAGE} image, here\n`,
   );
 }
+// The first container a fresh machine starts pays the daemon's one-time setup, which took over 5 s on GitHub's
+// hosted runners while later containers took about 1 s. Like the pull above, it is paid here, outside the test,
+// whose time limit stays on the adapter itself. The time is printed so a slow start is visible.
+if (dockerReady) {
+  const start = performance.now();
+  await (await docker.create()).destroy();
+  process.stderr.write(
+    `process adapter tests on docker: first container started and removed in ${Math.round(performance.now() - start)} ms\n`,
+  );
+}
 
 describe.runIf(dockerReady)(`the process adapter on docker with ${IMAGE}`, () => {
   it('runs the fixture agent in a container and returns the same Observed', async () => {
