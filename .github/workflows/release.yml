@@ -80,10 +80,11 @@ jobs:
       - run: pnpm build
       - name: Put the license in every package
         run: for dir in packages/*/; do cp LICENSE NOTICE THIRD_PARTY_LICENSES.md "$dir"; done
-      # pnpm publish rewrites workspace:* to the release version and hands each tarball to npm, which
-      # signs the provenance statement. Private packages are skipped.
+      # Publishes each non-private package the registry lacks, one at a time, with pnpm publish (which
+      # rewrites workspace:* to the release version) and npm's provenance, then waits until npm shows
+      # every one. A rerun of this job publishes only what is missing; tools/release/publish.mjs says why.
       - name: Publish
-        run: pnpm -r --filter "./packages/**" publish --access public --no-git-checks
+        run: node tools/release/publish.mjs
         env:
           NPM_CONFIG_PROVENANCE: 'true'
 
